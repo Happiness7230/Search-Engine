@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  privsearch:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - BING_API_KEY=${BING_API_KEY:-}
+      - BRAVE_API_KEY=${BRAVE_API_KEY:-}
+      - LOG_LEVEL=INFO
+      - ENABLE_FILE_LOGGING=true
+      - CACHE_TTL=600
+      - RATE_LIMIT_WINDOW=60
+      - MAX_REQUESTS_PER_WINDOW=10
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/test"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Optional: Redis for production caching
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  # Optional: Nginx reverse proxy
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - privsearch
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+
